@@ -1,0 +1,77 @@
+# robot_sim
+
+基于 ROS 2 Jazzy + Gazebo Sim + Nav2 + SLAM Toolbox 的 AGV 小车建图、定位与导航仿真工程。
+
+## 环境
+
+- ROS 2 Jazzy
+- Gazebo Sim (gz-sim 8)
+- Nav2、SLAM Toolbox、RViz2
+- Ubuntu 24.04
+
+## 工程结构
+
+```
+src/
+├── my_robot_description/   # 机器人 URDF 与仿真世界
+│   ├── urdf/my_robot.urdf.xacro
+│   └── worlds/sim_world.sdf
+└── my_robot_bringup/       # 启动、配置、脚本与地图
+    ├── launch/             # sim / slam / localization / nav2 启动文件
+    ├── config/             # SLAM 与 Nav2 参数
+    ├── scripts/            # 激光雷达仿真与自主巡航节点
+    ├── maps/               # 建好的 2D 栅格地图
+    └── rviz/               # RViz 可视化配置
+```
+
+## 编译
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd robot_ws
+colcon build --symlink-install
+source install/setup.bash
+```
+
+## 使用
+
+> 本机 OpenGL 环境不支持 Gazebo 渲染传感器，因此激光雷达由 `fake_lidar.py`
+> 根据 `/odom` 与世界障碍物几何实时射线投射生成；Gazebo 负责物理与差速里程计。
+
+### 1. 启动仿真
+
+```bash
+ros2 launch my_robot_bringup sim.launch.py
+# 无头模式：追加 gui:=false
+```
+
+发布 `/scan`(10Hz)、`/odom`(50Hz)、`/tf`、`/tf_static`，并启动 RViz2 与键盘遥操作。
+
+### 2. SLAM 建图
+
+```bash
+ros2 launch my_robot_bringup slam.launch.py
+# 另开终端控制机器人移动（或运行巡航节点）
+ros2 run my_robot_bringup patrol.py
+# 保存地图
+ros2 run nav2_map_server map_saver_cli -f ~/robot_ws/src/my_robot_bringup/maps/agv_map
+```
+
+### 3. AMCL 定位
+
+```bash
+ros2 launch my_robot_bringup localization.launch.py
+# 在 RViz 中用 2D Pose Estimate 设置初始位姿
+```
+
+### 4. Nav2 自主导航
+
+```bash
+ros2 launch my_robot_bringup nav2.launch.py
+# 在 RViz 中用 2D Goal Pose 设置目标点
+```
+
+## 备注
+
+- 如遇 DDS 节点发现异常，可设置独立的 `ROS_DOMAIN_ID` 隔离其他 ROS 进程。
+- .launch 文件内置 Qt 软件渲染环境变量，以适配无 GPU / 虚拟机的显示环境。
