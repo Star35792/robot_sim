@@ -1,3 +1,11 @@
+---
+summary: "URDF/SDF 参数、连杆关节、场地与障碍物几何、fake_lidar 射线投射、巡航路点、地图参数"
+read_when:
+  - 修改机器人尺寸、轮系、质量、摩擦或 URDF/SDF 模型
+  - 修改仿真世界、障碍物几何或 fake_lidar.py 的 BOXES/CIRCLES
+  - 修改 patrol.py 路点或处理地图文件
+---
+
 # 03 机器人与仿真世界规格
 
 ## 1. 模型文件职责

@@ -1,3 +1,11 @@
+---
+summary: "话题/消息/频率/方向总表、桥接映射、数据契约、Action、RViz 显示、跨文件一致性清单"
+read_when:
+  - 修改话题、消息类型、坐标系或单位约定
+  - 修改 ros_gz_bridge 映射或 RViz 配置
+  - 排查接口不一致（如量程、坐标系、话题名不匹配）
+---
+
 # 04 ROS 接口规格
 
 ## 1. 话题总表
@@ -109,3 +117,33 @@
 **【风险】** `loopback_simulator.scan_frame_id` 配置为 `base_scan`，与实际雷达坐标系 `lidar_link` 不一致。该节点不在默认启动链路中，属于潜在配置偏差。
 
 来源：`src/my_robot_bringup/config/*.yaml`、`src/my_robot_bringup/scripts/fake_lidar.py`
+
+## 6. RViz 可视化规格
+
+**【规格】** `rviz/my_robot_view.rviz` 由 `localization.launch.py` 以 `-d` 方式加载（`rviz` 参数默认 `true`）；`sim.launch.py` 中的 RViz 不加载该配置。
+
+| 项 | 值 |
+| --- | --- |
+| Fixed Frame | `map` |
+| 工具 | `SetInitialPose`（`/initialpose`）、`PublishPoint`（`/clicked_point`）、`nav2_rviz_plugins/GoalTool` |
+
+**【规格】** 显示项与订阅话题：
+
+| 显示项 | 话题 |
+| --- | --- |
+| RobotModel | `/robot_description` |
+| TF | 全部坐标系 |
+| LaserScan | `/scan` |
+| Map | `/map`、`/map_updates` |
+| Amcl Particle Swarm | `/particle_cloud` |
+| Global Planner 组 | `/global_costmap/costmap`、`/global_costmap/costmap_updates`、`/downsampled_costmap`、`/plan`、`/global_costmap/voxel_marked_cloud`、`/global_costmap/published_footprint` |
+| Controller 组 | `/local_costmap/costmap`、`/local_costmap/costmap_updates`、`/local_plan`、`/marker`、`/local_costmap/published_footprint`、`/local_costmap/voxel_marked_cloud` |
+| MarkerArray | `/waypoints` |
+| Camera 组 | `/camera/image`、`/camera/points` |
+| PointCloud2「Bumper Hit (未使用)」 | `/mobile_base/sensors/bumper_pointcloud` |
+
+**【风险】** 存在三处无对应发布者的显示项：Camera 组（URDF 有 `camera_link` 但无图像数据源）、`/waypoints`（无发布者）、`/mobile_base/sensors/bumper_pointcloud`（配置中已标注「未使用」）。这些显示项在运行时会持续等待数据，属预期外冗余。
+
+**【风险】** Fixed Frame 为 `map`，在仅启动 `sim.launch.py`（无 SLAM / 定位）时没有 `map` 坐标系，RViz 会报 TF 错误；此时应改用 `odom` 或启动建图/定位。
+
+来源：`src/my_robot_bringup/rviz/my_robot_view.rviz`、`launch/localization.launch.py`、`launch/sim.launch.py`

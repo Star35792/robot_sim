@@ -1,3 +1,11 @@
+---
+summary: "SLAM Toolbox、AMCL、Nav2 参数规格，三种模式矩阵，四层速度限制一致性"
+read_when:
+  - 修改 slam_toolbox.yaml / nav2_params.yaml 参数
+  - 选择或排查建图/定位/导航模式
+  - 调整速度、加速度、代价地图或控制器行为
+---
+
 # 05 导航与建图规格
 
 ## 1. 模式矩阵
