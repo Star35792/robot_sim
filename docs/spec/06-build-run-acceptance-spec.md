@@ -92,6 +92,24 @@ ros2 launch my_robot_bringup nav2.launch.py
 
 **【现状】** AC-2 中 `spawn_my_robot` 是短时间运行的节点，完成后可能不在节点列表中；应以机器人实体出现在 Gazebo 为准。
 
+**【现状】2026-12-10 端到端实测（无头模式 `gui:=false`，ROS_DOMAIN_ID=42/88）：**
+
+| 验收项 | 结果 | 实测数据 |
+| --- | --- | --- |
+| AC-1 编译 | 通过 | `colcon build --symlink-install` 成功 |
+| AC-2 节点启动 | 通过 | `/gz_bridge`、`robot_state_publisher`、`fake_lidar`、`gz sim` 均启动；`ros2 node list` 因 DDS 发现延迟仅显示部分节点，以话题/日志为准 |
+| AC-3 里程计 | 通过 | `/odom` 平均 49.9 Hz，frame `odom` |
+| AC-4 激光扫描 | 通过 | `/scan` 平均 9.99 Hz，360 射线，`frame_id=lidar_link`，量程 [0.15, 12.0] |
+| AC-5 TF 树 | 通过 | `odom→base_footprint→base_link→{lidar_link,camera_link,caster}`；AMCL 运行时含 `map→odom` |
+| AC-6 运动控制 | 通过 | `/cmd_vel` 发 0.2 m/s 3 秒，x 位移 0.556 m，符合差速模型 |
+| AC-7 SLAM | 通过 | `/map` 发布，最终 241×241 @ 0.05 m（12×12 m） |
+| AC-8 地图保存 | 通过 | `map_saver_cli` 生成 `.pgm`+`.yaml`，resolution 0.05 |
+| AC-9 AMCL | 通过 | 加载地图 + `/initialpose` 后 `map→odom` 稳定，translation 收敛到 [-2.151,-2.092] |
+| AC-10 Nav2 导航 | **失败** | costmap 无 `map` 帧导致规划失败，见 KR-12 |
+| AC-11 巡航 | 通过 | `patrol.py` 走完 9 路点，`/patrol/done=true`，用时约 123 s |
+
+**【约束】** 实测中 `/map` 流式更新时中间帧尺寸可能为 `(6,100)` 等小值，最终保存地图为完整 241×241，判定建图完整应以 `map_saver_cli` 产物为准。
+
 ## 5. 验证命令速查
 
 ```bash
@@ -122,8 +140,11 @@ ros2 action list
 | KR-8 | README 称 `sim.launch.py` 默认启动 RViz 与遥操作，实际默认均为 `false` | 需要时显式传 `rviz:=true teleop:=true` |
 | KR-9 | 地图保存路径在 README 与 `slam.launch.py` 中写法不同 | 统一保存到 `src/my_robot_bringup/maps/` |
 | KR-10 | `patrol.py` 绕过 Nav2 安全链路 | 不要与 Nav2 导航同时运行 |
+| KR-11 | WorkBuddy/IDE 自带 Python（如 3.13）在 PATH 中优先于系统 Python，导致 `fake_lidar.py` / `patrol.py` 的 `#!/usr/bin/env python3` 解析到错误解释器，报 `No module named 'yaml'` / `numpy`，`/scan` 无发布者 | 用 uv 建 Python 3.12 venv（`--system-site-packages` 无法继承 Ubuntu `/usr/lib/python3/dist-packages`，需 `uv pip install pyyaml numpy`），启动前把 `.venv/bin` 置于 PATH 最前；ROS 节点 `rclpy` 只存在于 `/opt/ros/jazzy/lib/python3.12/site-packages` |
+| KR-12 | Nav2 导航（AC-10）端到端失败：`global_costmap` 反复报 `Invalid frame ID "map" ... frame does not exist` 并超时，`/global_costmap/costmap` 不发布，planner `GridBased` 报 `Failed to create plan with tolerance 0.5`，目标无法到达 | 【待修复】根因疑似 costmap 激活时序与 AMCL `map→odom` 建立时机竞争，或 `use_sim_time` 下 TF 时间戳问题；需进一步排查。SLAM/建图/定位单阶段均正常 |
+| KR-13 | AMCL 设置初始位姿时偶发 `Failed to transform initial pose in time (extrapolation into the future)` 警告（约 19ms） | 【无害】随后 `Setting pose` 成功且 `map→odom` TF 稳定，不影响定位 |
 
-来源：见各条目对应文档章节
+来源：见各条目对应文档章节；KR-11/12/13 来自 2026-12-10 端到端实测
 
 ## 7. 变更影响指南
 
