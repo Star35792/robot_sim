@@ -1,0 +1,181 @@
+<?xml version="1.0" ?>
+<!--
+  my_robot 仿真世界
+  12m x 12m 场地，含外墙和若干障碍物，适合 SLAM 建图和 Nav2 导航测试。
+  全部使用内联几何体，不依赖 Fuel 模型下载（离线可用）。
+-->
+<sdf version="1.11">
+  <world name="default">
+
+    <!-- ==================== 系统插件 ==================== -->
+    <!-- sensors-system 必须加载，否则 lidar / camera 不出数据 -->
+    <plugin filename="gz-sim-physics-system"           name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system"     name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system"           name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+    <!-- ==================== 物理参数 ==================== -->
+    <physics type="bullet" name="1ms">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>1000</real_time_update_rate>
+    </physics>
+
+    <!-- ==================== 光照与天空 ==================== -->
+    <light type="directional" name="sun">
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.2 -0.9</direction>
+      <cast_shadows>true</cast_shadows>
+    </light>
+
+    <!-- ==================== 地面 ==================== -->
+    <model name="ground">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="ground_link">
+        <collision name="ground_collision">
+          <geometry><box><size>30 30 0.1</size></box></geometry>
+          <surface>
+            <friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction>
+          </surface>
+        </collision>
+        <visual name="ground_visual">
+          <geometry><box><size>30 30 0.1</size></box></geometry>
+          <material>
+            <ambient>0.45 0.45 0.45 1</ambient>
+            <diffuse>0.55 0.55 0.55 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ==================== 外墙 (12m x 12m) ==================== -->
+    <model name="wall_north">
+      <static>true</static>
+      <pose>0 6 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>12.4 0.2 1.0</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>12.4 0.2 1.0</size></box></geometry>
+          <material><ambient>0.7 0.7 0.75 1</ambient><diffuse>0.8 0.8 0.85 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_south">
+      <static>true</static>
+      <pose>0 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>12.4 0.2 1.0</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>12.4 0.2 1.0</size></box></geometry>
+          <material><ambient>0.7 0.7 0.75 1</ambient><diffuse>0.8 0.8 0.85 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_east">
+      <static>true</static>
+      <pose>6 0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2 12.4 1.0</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>0.2 12.4 1.0</size></box></geometry>
+          <material><ambient>0.7 0.7 0.75 1</ambient><diffuse>0.8 0.8 0.85 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_west">
+      <static>true</static>
+      <pose>-6 0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2 12.4 1.0</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>0.2 12.4 1.0</size></box></geometry>
+          <material><ambient>0.7 0.7 0.75 1</ambient><diffuse>0.8 0.8 0.85 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ==================== 内部障碍物 ==================== -->
+    <!-- 中央隔墙：把场地分成两半，考验导航绕行 -->
+    <model name="obstacle_center_wall">
+      <static>true</static>
+      <pose>0 1.5 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2 5.0 1.0</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>0.2 5.0 1.0</size></box></geometry>
+          <material><ambient>0.8 0.5 0.3 1</ambient><diffuse>0.9 0.6 0.35 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="obstacle_box_1">
+      <static>true</static>
+      <pose>-3.0 -2.5 0.4 0 0 0.3</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>1.0 1.0 0.8</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>1.0 1.0 0.8</size></box></geometry>
+          <material><ambient>0.3 0.6 0.4 1</ambient><diffuse>0.4 0.75 0.5 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="obstacle_box_2">
+      <static>true</static>
+      <pose>3.0 -2.0 0.4 0 0 -0.4</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.8 1.4 0.8</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>0.8 1.4 0.8</size></box></geometry>
+          <material><ambient>0.3 0.6 0.4 1</ambient><diffuse>0.4 0.75 0.5 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="obstacle_pillar">
+      <static>true</static>
+      <pose>3.2 3.0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><cylinder><radius>0.35</radius><length>1.0</length></cylinder></geometry></collision>
+        <visual name="v">
+          <geometry><cylinder><radius>0.35</radius><length>1.0</length></cylinder></geometry>
+          <material><ambient>0.75 0.3 0.3 1</ambient><diffuse>0.85 0.4 0.4 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="obstacle_pillar_2">
+      <static>true</static>
+      <pose>-3.5 3.2 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><cylinder><radius>0.3</radius><length>1.0</length></cylinder></geometry></collision>
+        <visual name="v">
+          <geometry><cylinder><radius>0.3</radius><length>1.0</length></cylinder></geometry>
+          <material><ambient>0.75 0.3 0.3 1</ambient><diffuse>0.85 0.4 0.4 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- 斜向矮墙：制造狭窄通道 -->
+    <model name="obstacle_slanted">
+      <static>true</static>
+      <pose>-1.5 -4.2 0.5 0 0 0.785</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>3.0 0.2 1.0</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>3.0 0.2 1.0</size></box></geometry>
+          <material><ambient>0.8 0.5 0.3 1</ambient><diffuse>0.9 0.6 0.35 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+  </world>
+</sdf>

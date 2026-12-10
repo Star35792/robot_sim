@@ -1,0 +1,25 @@
+# colcon 构建产物
+build/
+install/
+log/
+
+# 调试与临时输出
+frames_*.gv
+frames_*.pdf
+*.log
+/tmp/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 工作区元数据
+.workbuddy/
+
+# 根目录的旧地图副本（正式地图在 src/my_robot_bringup/maps/）
+/agv_map.pgm
+/agv_map.yaml
+
+# 编辑器 / 系统文件
+.DS_Store
+*.swp
