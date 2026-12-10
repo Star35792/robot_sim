@@ -71,6 +71,10 @@ ros2 launch my_robot_bringup nav2.launch.py
 # 在 RViz 中用 2D Goal Pose 设置目标点
 ```
 
+## 规格文档
+
+项目的 as-built 规格说明位于 [`docs/spec/`](docs/spec/README.md)，包含项目范围、系统架构、机器人与仿真世界、ROS 接口、导航参数以及构建验收六个分册。
+
 ## 备注
 
 - 如遇 DDS 节点发现异常，可设置独立的 `ROS_DOMAIN_ID` 隔离其他 ROS 进程。
