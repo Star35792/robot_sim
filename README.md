@@ -37,15 +37,21 @@ source install/setup.bash
 
 > 本机 OpenGL 环境不支持 Gazebo 渲染传感器，因此激光雷达由 `fake_lidar.py`
 > 根据 `/odom` 与世界障碍物几何实时射线投射生成；Gazebo 负责物理与差速里程计。
+> `/odom` 原点在机器人 spawn 点，脚本通过 `spawn_x/spawn_y/spawn_yaw` 参数
+> 将里程计反馈变换到 Gazebo world 坐标后再使用。
 
 ### 1. 启动仿真
 
 ```bash
 ros2 launch my_robot_bringup sim.launch.py
 # 无头模式：追加 gui:=false
+# 可选：rviz:=true teleop:=true（默认均为 false）
+# 修改出生点：spawn_x:=-2.0 spawn_y:=-2.0 spawn_z:=0.05 spawn_yaw:=0.0
 ```
 
-发布 `/scan`(10Hz)、`/odom`(50Hz)、`/tf`、`/tf_static`，并启动 RViz2 与键盘遥操作。
+发布 `/scan`(10Hz)、`/odom`(50Hz)、`/tf`、`/tf_static`。
+`spawn_*` 参数同时控制 Gazebo 实体位置与 `fake_lidar` 的 odom→world 变换；
+若单独运行 `patrol.py`，需通过 ROS 参数传入相同的 `spawn_x/spawn_y/spawn_yaw`。
 
 ### 2. SLAM 建图
 
@@ -60,9 +66,13 @@ ros2 run nav2_map_server map_saver_cli -f ~/robot_ws/src/my_robot_bringup/maps/a
 ### 3. AMCL 定位
 
 ```bash
-ros2 launch my_robot_bringup localization.launch.py
+ros2 launch my_robot_bringup localization.launch.py \
+  map:=$HOME/robot_ws/src/my_robot_bringup/maps/agv_map.yaml
 # 在 RViz 中用 2D Pose Estimate 设置初始位姿
 ```
+
+SLAM 地图以机器人建图起点为原点；默认出生点下，初始位姿通常设为 map 坐标
+`(0, 0)`，不要直接使用 world 坐标 `(-2, -2)`。设置后应看到 `map→odom` TF。
 
 ### 4. Nav2 自主导航
 

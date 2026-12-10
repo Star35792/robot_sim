@@ -69,6 +69,9 @@ ros2 launch my_robot_bringup nav2.launch.py
 | `rviz` | `false` | 是否启动 RViz2 |
 | `teleop` | `false` | 是否启动键盘遥操作（通过 `xterm -e`） |
 | `use_sim_time` | `true` | 使用仿真时钟 |
+| `spawn_x` / `spawn_y` | `-2.0` / `-2.0` | 机器人 spawn 世界坐标；同时传给 fake_lidar 做 odom→world 变换 |
+| `spawn_z` | `0.05` | 机器人 spawn 世界坐标 Z |
+| `spawn_yaw` | `0.0` | 机器人 spawn 世界航向角（弧度）；同时传给 fake_lidar |
 
 **【约束】** Gazebo 可执行文件查找顺序：`shutil.which('gz')`，回退到 `/opt/ros/jazzy/opt/gz_tools_vendor/bin/gz`；启动参数强制 `--force-version 8`。
 
@@ -92,7 +95,7 @@ ros2 launch my_robot_bringup nav2.launch.py
 
 **【现状】** AC-2 中 `spawn_my_robot` 是短时间运行的节点，完成后可能不在节点列表中；应以机器人实体出现在 Gazebo 为准。
 
-**【现状】2026-12-10 端到端实测（无头模式 `gui:=false`，ROS_DOMAIN_ID=42/88）：**
+**【现状】2026-12-10 端到端实测（无头模式 `gui:=false`，独立 ROS_DOMAIN_ID；Python 节点与 launch 同 domain 且 `use_sim_time=true`）：**
 
 | 验收项 | 结果 | 实测数据 |
 | --- | --- | --- |
@@ -102,13 +105,13 @@ ros2 launch my_robot_bringup nav2.launch.py
 | AC-4 激光扫描 | 通过 | `/scan` 平均 9.99 Hz，360 射线，`frame_id=lidar_link`，量程 [0.15, 12.0] |
 | AC-5 TF 树 | 通过 | `odom→base_footprint→base_link→{lidar_link,camera_link,caster}`；AMCL 运行时含 `map→odom` |
 | AC-6 运动控制 | 通过 | `/cmd_vel` 发 0.2 m/s 3 秒，x 位移 0.556 m，符合差速模型 |
-| AC-7 SLAM | 通过 | `/map` 发布，最终 241×241 @ 0.05 m（12×12 m） |
-| AC-8 地图保存 | 通过 | `map_saver_cli` 生成 `.pgm`+`.yaml`，resolution 0.05 |
-| AC-9 AMCL | 通过 | 加载地图 + `/initialpose` 后 `map→odom` 稳定，translation 收敛到 [-2.151,-2.092] |
-| AC-10 Nav2 导航 | **失败** | costmap 无 `map` 帧导致规划失败，见 KR-12 |
-| AC-11 巡航 | 通过 | `patrol.py` 走完 9 路点，`/patrol/done=true`，用时约 123 s |
+| AC-7 SLAM | 通过 | 修复坐标后重建 `/map`，最终 239×241 @ 0.05 m |
+| AC-8 地图保存 | 通过 | `map_saver_cli` 生成 `.pgm`+`.yaml`，resolution 0.05，已替换正式地图 |
+| AC-9 AMCL | 通过 | 加载新地图 + `/initialpose (0,0)` 后 `map→odom` 稳定 |
+| AC-10 Nav2 导航 | **通过（修复后）** | 机器人 20 s 到达 map 目标 `(0,4)`，最小误差 0.074 m，`bt_navigator: Goal succeeded` |
+| AC-11 巡航 | 通过 | 修复坐标后 `patrol.py` 走完 9 路点，`/patrol/done=true`，用时约 115 s |
 
-**【约束】** 实测中 `/map` 流式更新时中间帧尺寸可能为 `(6,100)` 等小值，最终保存地图为完整 241×241，判定建图完整应以 `map_saver_cli` 产物为准。
+**【约束】** 实测中 `/map` 流式更新时中间帧尺寸可能为 `(6,100)` 等小值，最终保存地图为完整 239×241，判定建图完整应以 `map_saver_cli` 产物为准。SLAM map 原点在机器人起点，AMCL 初始位姿应使用 map 坐标（默认 spawn 下为 `(0,0)`），不要直接填 world 坐标 `(-2,-2)`。
 
 ## 5. 验证命令速查
 
@@ -141,7 +144,7 @@ ros2 action list
 | KR-9 | 地图保存路径在 README 与 `slam.launch.py` 中写法不同 | 统一保存到 `src/my_robot_bringup/maps/` |
 | KR-10 | `patrol.py` 绕过 Nav2 安全链路 | 不要与 Nav2 导航同时运行 |
 | KR-11 | WorkBuddy/IDE 自带 Python（如 3.13）在 PATH 中优先于系统 Python，导致 `fake_lidar.py` / `patrol.py` 的 `#!/usr/bin/env python3` 解析到错误解释器，报 `No module named 'yaml'` / `numpy`，`/scan` 无发布者 | 用 uv 建 Python 3.12 venv（`--system-site-packages` 无法继承 Ubuntu `/usr/lib/python3/dist-packages`，需 `uv pip install pyyaml numpy`），启动前把 `.venv/bin` 置于 PATH 最前；ROS 节点 `rclpy` 只存在于 `/opt/ros/jazzy/lib/python3.12/site-packages` |
-| KR-12 | Nav2 导航（AC-10）端到端失败：`global_costmap` 反复报 `Invalid frame ID "map" ... frame does not exist` 并超时，`/global_costmap/costmap` 不发布，planner `GridBased` 报 `Failed to create plan with tolerance 0.5`，目标无法到达 | 【待修复】根因疑似 costmap 激活时序与 AMCL `map→odom` 建立时机竞争，或 `use_sim_time` 下 TF 时间戳问题；需进一步排查。SLAM/建图/定位单阶段均正常 |
+| KR-12 | Nav2 导航曾失败：planner 报 `Failed to create plan with tolerance 0.5` | 【已修复 2026-12-10】根因是 `fake_lidar.py` 把 `/odom` 位置直接当 world 坐标，射线从 world `(0,0)`（中央隔墙内）发出，costmap 将机器人所在格标为 99。已为 fake_lidar/patrol 增加 odom→world 变换、参数化 spawn 位姿并重建地图；修复后机器人格 cost=40，导航 20 s 到达、误差 0.074 m。另：早期测试脚本 domain/时钟不一致会造成 `Invalid frame ID "map"` 假象，验收时须保证 Python 节点与 launch 同 domain 且 `use_sim_time=true` |
 | KR-13 | AMCL 设置初始位姿时偶发 `Failed to transform initial pose in time (extrapolation into the future)` 警告（约 19ms） | 【无害】随后 `Setting pose` 成功且 `map→odom` TF 稳定，不影响定位 |
 
 来源：见各条目对应文档章节；KR-11/12/13 来自 2026-12-10 端到端实测

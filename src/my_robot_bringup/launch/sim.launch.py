@@ -77,6 +77,11 @@ def generate_launch_description():
     rviz_arg = LaunchConfiguration('rviz', default='false')
     teleop_arg = LaunchConfiguration('teleop', default='false')
     gui_arg = LaunchConfiguration('gui', default='true')
+    # 单源 spawn 位姿：Gazebo 实体与 fake_lidar 的 odom->world 变换共用
+    spawn_x = LaunchConfiguration('spawn_x', default='-2.0')
+    spawn_y = LaunchConfiguration('spawn_y', default='-2.0')
+    spawn_z = LaunchConfiguration('spawn_z', default='0.05')
+    spawn_yaw = LaunchConfiguration('spawn_yaw', default='0.0')
 
     # URDF 里有冒号等字符会被当成 YAML 解析，必须显式声明为 str
     robot_description = ParameterValue(
@@ -106,10 +111,10 @@ def generate_launch_description():
         arguments=[
             '-topic', 'robot_description',
             '-name', 'my_robot',
-            '-x', '-2.0',
-            '-y', '-2.0',
-            '-z', '0.05',
-            '-Y', '0.0',
+            '-x', spawn_x,
+            '-y', spawn_y,
+            '-z', spawn_z,
+            '-Y', spawn_yaw,
         ],
     )
 
@@ -120,7 +125,12 @@ def generate_launch_description():
         executable='fake_lidar.py',
         name='fake_lidar',
         output='screen',
-        parameters=[{'use_sim_time': use_sim_time}],
+        parameters=[{
+            'use_sim_time': use_sim_time,
+            'spawn_x': spawn_x,
+            'spawn_y': spawn_y,
+            'spawn_yaw': spawn_yaw,
+        }],
     )
 
     # ---------- 5. ROS <-> Gazebo 话题桥接 ----------
@@ -169,6 +179,14 @@ def generate_launch_description():
                               description='是否启动键盘遥控'),
         DeclareLaunchArgument('gui', default_value='true',
                               description='是否显示 Gazebo 图形界面'),
+        DeclareLaunchArgument('spawn_x', default_value='-2.0',
+                              description='机器人 spawn 世界坐标 X（fake_lidar/patrol 需一致）'),
+        DeclareLaunchArgument('spawn_y', default_value='-2.0',
+                              description='机器人 spawn 世界坐标 Y（fake_lidar/patrol 需一致）'),
+        DeclareLaunchArgument('spawn_z', default_value='0.05',
+                              description='机器人 spawn 世界坐标 Z'),
+        DeclareLaunchArgument('spawn_yaw', default_value='0.0',
+                              description='机器人 spawn 世界航向角（弧度）'),
 
         gz_sim,
         robot_state_publisher,

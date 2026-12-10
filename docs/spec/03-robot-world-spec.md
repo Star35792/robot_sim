@@ -126,7 +126,7 @@ read_when:
 | 角度范围 | `angle_min = -π`，`angle_max = π`，`angle_increment = 2π/360` |
 | 距离范围 | `range_min = 0.15 m`，`range_max = 12.0 m`（超出范围做 clamp） |
 | `frame_id` | `lidar_link` |
-| 姿态来源 | 订阅 `/odom`，取位置 (x, y) 与四元数换算的 yaw |
+| 姿态来源 | 订阅 `/odom`，通过 `spawn_x/spawn_y/spawn_yaw` 参数做 odom→world 刚体变换，再取 world 位置 (x, y) 与 yaw |
 | 求交算法 | 旋转矩形用 slab 法（旋转到局部系后取最近正距离）；圆用二次方程求根；取所有障碍物的最小值 |
 | 几何数据 | 8 个旋转矩形（4 面墙 + 中央隔墙 + 2 个方箱 + 斜墙）+ 2 个圆（立柱），与 SDF 障碍物一一对应 |
 
@@ -142,9 +142,13 @@ read_when:
 
 **【风险】** 障碍物几何在 `sim_world.sdf` 与 `fake_lidar.py` 中手工维护两份；修改世界时必须同步更新脚本常量，否则 `/scan` 与物理世界不一致，导致建图与导航失真。
 
+**【规格】** Gazebo DiffDrive 的 `/odom` 原点位于机器人 spawn 点，而 `BOXES` / `CIRCLES` 使用 Gazebo world 坐标。`fake_lidar.py` 与 `patrol.py` 均通过 `spawn_x/spawn_y/spawn_yaw`（默认 `-2.0/-2.0/0.0`）执行 odom→world 变换；`sim.launch.py` 将同一组 spawn 参数传给 Gazebo 实体与 fake_lidar。修改 spawn 位姿时必须使用 launch 参数，不要分别硬编码。
+
+**【现状】** 2026-12-10 修复前 `fake_lidar.py` 直接把 `/odom` 位置当作 world 坐标，导致射线从 world `(0,0)`（中央隔墙内）发出，scan 最小回波被钳制到 0.15 m，Nav2 代价地图把机器人所在格标为 99 而无法规划。修复后最小回波约 0.603 m，Nav2 到达目标误差 0.074 m。
+
 **【风险】** 射线原点使用 `base_footprint` 的 (x, y) 而 `frame_id` 标为 `lidar_link`。由于二者仅有 z 向偏移（0.08 + 0.10 = 0.18 m），在 2D 建图中可接受；但若雷达安装出现水平偏移，需改为使用雷达真实位姿。
 
-来源：`src/my_robot_bringup/scripts/fake_lidar.py`
+来源：`src/my_robot_bringup/scripts/fake_lidar.py`、`scripts/patrol.py`、`launch/sim.launch.py`
 
 ## 7. 巡航节点规格
 
@@ -152,6 +156,7 @@ read_when:
 
 | 项 | 值 |
 | --- | --- |
+| 路点坐标系 | Gazebo world 坐标；`/odom` 反馈先经 spawn 参数变换到 world |
 | 路点数量 | 9 |
 | 路点序列 | `(-4,-4) → (-4,4) → (-2,4.5) → (2,4.5) → (4,4) → (4,-4) → (2,-4.5) → (-2,-4.5) → (-2,-2)` |
 | 到达判定 | 与目标距离 < 0.35 m |
@@ -169,10 +174,10 @@ read_when:
 
 | 项 | 值 |
 | --- | --- |
-| 图像 | `agv_map.pgm` |
+| 图像 | `agv_map.pgm`（239×241 像素） |
 | 模式 | `trinary` |
 | 分辨率 | 0.050 m/像素 |
-| 原点 | `[-5.881, -6.104, 0]` |
+| 原点 | `[-3.943, -4.051, 0]`（SLAM 以机器人起点为 map 原点） |
 | `negate` | 0 |
 | 占据阈值 | 0.65 |
 | 空闲阈值 | 0.196 |

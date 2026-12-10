@@ -3,6 +3,10 @@
 
 简单的 P 控制器：根据 odom 反馈计算到目标点的距离和角度，
 发布 cmd_vel 驱动机器人逐点到达。到达所有路点后发布 /patrol/done。
+
+WAYPOINTS 使用 Gazebo world 坐标；/odom 原点在机器人 spawn 点，因此先用
+spawn_x/spawn_y/spawn_yaw 参数把 odom 反馈变换到 world 坐标再计算误差。
+这三个参数必须与 sim.launch.py 的 spawn 位姿一致。
 """
 
 import math
@@ -40,6 +44,12 @@ def normalize_angle(a):
 class Patrol(Node):
     def __init__(self):
         super().__init__('patrol')
+        self.declare_parameter('spawn_x', -2.0)
+        self.declare_parameter('spawn_y', -2.0)
+        self.declare_parameter('spawn_yaw', 0.0)
+        self.spawn_x = self.get_parameter('spawn_x').value
+        self.spawn_y = self.get_parameter('spawn_y').value
+        self.spawn_yaw = self.get_parameter('spawn_yaw').value
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
         self.done_pub = self.create_publisher(Bool, '/patrol/done', 10)
         self.odom_sub = self.create_subscription(
@@ -48,12 +58,16 @@ class Patrol(Node):
         self.x = self.y = self.yaw = None
         self.index = 0
         self.finished = False
-        self.get_logger().info(f'巡航开始，共 {len(WAYPOINTS)} 个路点')
+        self.get_logger().info(f'巡航开始，共 {len(WAYPOINTS)} 个世界坐标路点')
 
     def on_odom(self, msg):
         p = msg.pose.pose.position
-        self.x, self.y = p.x, p.y
-        self.yaw = yaw_from_quaternion(msg.pose.pose.orientation)
+        yaw = yaw_from_quaternion(msg.pose.pose.orientation)
+        # odom -> world 的 2D 刚体变换，与 fake_lidar.py 保持一致
+        c, s = math.cos(self.spawn_yaw), math.sin(self.spawn_yaw)
+        self.x = self.spawn_x + c * p.x - s * p.y
+        self.y = self.spawn_y + s * p.x + c * p.y
+        self.yaw = yaw + self.spawn_yaw
 
     def step(self):
         if self.finished or self.x is None:

@@ -59,6 +59,7 @@ read_when:
 | `angle_increment` | `2π / 360 ≈ 0.01745 rad` |
 | `range_min` / `range_max` | `0.15` / `12.0` m |
 | `ranges` | 长度 360；`ranges[0]` 对应 `-π`，逆时针递增；无回波为 `range_max` |
+| 射线原点坐标系 | Gazebo world（`/odom` 经 `spawn_x/spawn_y/spawn_yaw` 变换）；`frame_id` 仍为 `lidar_link`，由 TF 负责转换到 map/odom |
 | 时间戳源 | `use_sim_time=true` |
 
 ### 3.2 Twist（速度指令）

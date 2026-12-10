@@ -57,6 +57,7 @@ ROS 2 Jazzy + Gazebo Sim 8 + Nav2 + SLAM Toolbox 的差速驱动 AGV 仿真工�
 7. **`patrol.py` 直接发布 `/cmd_vel`**，绕过 Nav2 安全链路 → 不要与 Nav2 导航同时运行。
 8. **速度/加速度限制分四层**（DiffDrive、MPPI、velocity_smoother、patrol）→ 改一处要检查其余三层。
 9. **正式地图在 `src/my_robot_bringup/maps/`**；仓库根目录的 `agv_map.*` 是旧副本（已被 `.gitignore` 排除）。
+10. **`/odom` 原点在机器人 spawn 点，不是 Gazebo world 原点** → `fake_lidar.py` / `patrol.py` 已用 `spawn_x/spawn_y/spawn_yaw` 做 odom→world 变换；改出生点必须通过 `sim.launch.py` 的 `spawn_*` 参数，单独运行 patrol 时传同名 ROS 参数。SLAM map 以机器人起点为原点，AMCL 初始位姿用 map 坐标（默认 `(0,0)`）。
 
 ## 5. 构建与验证
 

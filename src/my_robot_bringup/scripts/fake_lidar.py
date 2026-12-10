@@ -5,6 +5,10 @@
 而 CPU lidar 在该版本尚未实现。本节点订阅 /odom 获取机器人位姿，
 对 sim_world.sdf 中的障碍物做射线求交，发布与真实激光雷达等价的 /scan。
 
+Gazebo DiffDrive 的 /odom 原点在机器人 spawn 点，而 BOXES/CIRCLES 使用
+Gazebo world 坐标。本节点通过 spawn_x/spawn_y/spawn_yaw 参数将 odom 位姿
+变换到 world 坐标后再投射射线；这三个参数必须与 sim.launch.py 的 spawn 位姿一致。
+
 障碍物几何与 my_robot_description/worlds/sim_world.sdf 保持一致。
 """
 
@@ -95,17 +99,30 @@ def yaw_from_quaternion(q):
 class FakeLidar(Node):
     def __init__(self):
         super().__init__('fake_lidar')
+        self.declare_parameter('spawn_x', -2.0)
+        self.declare_parameter('spawn_y', -2.0)
+        self.declare_parameter('spawn_yaw', 0.0)
+        self.spawn_x = self.get_parameter('spawn_x').value
+        self.spawn_y = self.get_parameter('spawn_y').value
+        self.spawn_yaw = self.get_parameter('spawn_yaw').value
         self.odom_sub = self.create_subscription(
             Odometry, '/odom', self.on_odom, 10)
         self.scan_pub = self.create_publisher(LaserScan, '/scan', 10)
         self.timer = self.create_timer(0.1, self.publish_scan)  # 10 Hz
-        self.x, self.y, self.yaw = -2.0, -2.0, 0.0
-        self.get_logger().info('fake_lidar 已启动 (360 射线, 10 Hz)')
+        self.x, self.y = self.spawn_x, self.spawn_y
+        self.yaw = self.spawn_yaw
+        self.get_logger().info(
+            f'fake_lidar 已启动 (360 射线, 10 Hz, '
+            f'world origin=({self.spawn_x}, {self.spawn_y}, {self.spawn_yaw}))')
 
     def on_odom(self, msg):
         p = msg.pose.pose.position
-        self.x, self.y = p.x, p.y
-        self.yaw = yaw_from_quaternion(msg.pose.pose.orientation)
+        yaw = yaw_from_quaternion(msg.pose.pose.orientation)
+        # odom -> world 的 2D 刚体变换（spawn_z 不影响水平面射线）
+        c, s = math.cos(self.spawn_yaw), math.sin(self.spawn_yaw)
+        self.x = self.spawn_x + c * p.x - s * p.y
+        self.y = self.spawn_y + s * p.x + c * p.y
+        self.yaw = yaw + self.spawn_yaw
 
     def publish_scan(self):
         ranges = []
