@@ -15,25 +15,22 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 
-# 某些虚拟机 / 远程桌面环境的 GLX 无法创建 OpenGL 上下文，
-# 使用软件渲染后端可以让 Gazebo 稳定运行（对纯仿真无视觉损失）。
-_SOFTWARE_GL_ENV = {
-    'QT_QUICK_BACKEND': 'software',
-    'QT_XCB_GL_INTEGRATION': 'none',
-    'LIBGL_ALWAYS_SOFTWARE': '1',
-}
+# 不再由 launch 强制注入任何 Qt / OpenGL 环境变量：
+#   - QT_QUICK_BACKEND=software 不创建 QOpenGLContext，而 Gazebo 的 MinimalScene
+#     会调用 QOpenGLContext::doneCurrent()，实测直接段错误（见 KR-14）；
+#   - QT_XCB_GL_INTEGRATION=none / LIBGL_ALWAYS_SOFTWARE=1 会屏蔽真实 GPU，
+#     在有显卡驱动的机器上同样让 GUI 无法创建 GL 上下文。
+# 需要软件渲染时请在启动终端自行 export，子进程会继承父环境。
+# 当前运行环境无 /dev/dri、/dev/nvidia*，GUI 仍不可用，
+# 本机需显式传 gui:=false；有显卡驱动的机器上保持默认 gui:=true 即可显示。
 
 
 def _launch_gazebo(context):
-    """根据 gui 参数动态生成 Gazebo 进程，并显式注入渲染环境变量。
+    """根据 gui 参数动态生成 Gazebo 进程，并显式设置 Gazebo 资源环境变量。
 
     不使用 ros_gz_sim 自带的 gz_sim.launch.py，是因为它的 shell=True 启动
     方式在某些机器上不会把额外环境变量可靠地传给 Gazebo 子进程。
     """
-    # 在 launch 执行进程内设置，确保 ExecuteProcess 创建的子进程继承
-    for key, value in _SOFTWARE_GL_ENV.items():
-        os.environ[key] = value
-
     desc_pkg = get_package_share_directory('my_robot_description')
     world_file = os.path.join(desc_pkg, 'worlds', 'sim_world.sdf')
     gui_value = LaunchConfiguration('gui').perform(context).lower()
@@ -48,12 +45,13 @@ def _launch_gazebo(context):
         cmd.append('-s')  # 无头模式：只运行物理服务端
     cmd += ['--force-version', '8']
 
-    env = dict(_SOFTWARE_GL_ENV)
-    env['GZ_SIM_SYSTEM_PLUGIN_PATH'] = os.environ.get('LD_LIBRARY_PATH', '')
-    env['GZ_SIM_RESOURCE_PATH'] = os.pathsep.join([
-        os.path.join(desc_pkg, 'worlds'),
-        os.path.join(desc_pkg, 'models'),
-    ])
+    env = {
+        'GZ_SIM_SYSTEM_PLUGIN_PATH': os.environ.get('LD_LIBRARY_PATH', ''),
+        'GZ_SIM_RESOURCE_PATH': os.pathsep.join([
+            os.path.join(desc_pkg, 'worlds'),
+            os.path.join(desc_pkg, 'models'),
+        ]),
+    }
 
     return [ExecuteProcess(
         cmd=cmd,
@@ -178,7 +176,7 @@ def generate_launch_description():
         DeclareLaunchArgument('teleop', default_value='false',
                               description='是否启动键盘遥控'),
         DeclareLaunchArgument('gui', default_value='true',
-                              description='是否显示 Gazebo 图形界面'),
+                              description='是否显示 Gazebo 图形界面（本机无 OpenGL 时需显式传 gui:=false）'),
         DeclareLaunchArgument('spawn_x', default_value='-2.0',
                               description='机器人 spawn 世界坐标 X（fake_lidar/patrol 需一致）'),
         DeclareLaunchArgument('spawn_y', default_value='-2.0',
