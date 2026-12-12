@@ -91,17 +91,13 @@ robot_ws/
 
 来源：`README.md`、`src/my_robot_bringup/scripts/fake_lidar.py` 文件头注释
 
-### 5.2 软件渲染
+### 5.2 图形渲染与无头运行
 
-**【约束】** 为兼容虚拟机/远程桌面，`sim.launch.py` 向 Gazebo 进程注入软件渲染环境变量：
+**【约束】** `sim.launch.py` 只设置 `GZ_SIM_SYSTEM_PLUGIN_PATH` / `GZ_SIM_RESOURCE_PATH`，**不注入任何 Qt / OpenGL 环境变量**：`QT_QUICK_BACKEND=software` 会让 Gazebo MinimalScene 在 `QOpenGLContext::doneCurrent()` 段错误（见文档 06 的 KR-14），`QT_XCB_GL_INTEGRATION=none` 与 `LIBGL_ALWAYS_SOFTWARE=1` 会屏蔽真实 GPU。需要软件渲染时须在启动终端自行 `export`，子进程继承父环境。
 
-| 变量 | 值 |
-| --- | --- |
-| `QT_QUICK_BACKEND` | `software` |
-| `QT_XCB_GL_INTEGRATION` | `none` |
-| `LIBGL_ALWAYS_SOFTWARE` | `1` |
+**【现状】** 当前环境无 `/dev/dri`、`/dev/nvidia*`，无法创建有效 GL 上下文，Gazebo GUI 与 RViz2 均不可用；本机运行必须显式传 `gui:=false`。`gui` 默认值仍为 `true`，有显卡驱动的机器可直接显示图形界面。
 
-来源：`src/my_robot_bringup/launch/sim.launch.py`
+来源：`src/my_robot_bringup/launch/sim.launch.py`、`docs/spec/06-build-run-acceptance-spec.md`
 
 ### 5.3 离线可用
 

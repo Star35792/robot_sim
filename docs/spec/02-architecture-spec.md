@@ -101,7 +101,7 @@ graph TD
 **【规格】** 标准使用顺序：
 
 ```
-终端 1: ros2 launch my_robot_bringup sim.launch.py
+终端 1: ros2 launch my_robot_bringup sim.launch.py gui:=false  # 本机无 OpenGL；有 GL 的机器可省略
 终端 2: ros2 launch my_robot_bringup slam.launch.py        # 建图模式
        或 ros2 launch my_robot_bringup localization.launch.py map:=<地图 yaml>  # 定位模式
 终端 3: ros2 run my_robot_bringup patrol.py                # 建图时可选

@@ -87,9 +87,9 @@ ros2 launch my_robot_bringup nav2.launch.py
 
 ## 规格文档
 
-项目的 as-built 规格说明位于 [`docs/spec/`](docs/spec/README.md)，包含项目范围、系统架构、机器人与仿真世界、ROS 接口、导航参数以及构建验收六个分册。
+项目的 as-built 规格说明位于 [`docs/spec/`](docs/spec/README.md)，包含项目范围、系统架构、机器人与仿真世界、ROS 接口、导航建图、构建验收与 AI 协作规则七个分册。
 
 ## 备注
 
 - 如遇 DDS 节点发现异常，可设置独立的 `ROS_DOMAIN_ID` 隔离其他 ROS 进程。
-- .launch 文件内置 Qt 软件渲染环境变量，以适配无 GPU / 虚拟机的显示环境。
+- `sim.launch.py` 不再注入 Qt / OpenGL 环境变量；本机无可用 OpenGL 上下文，需显式传 `gui:=false`（详见 `docs/spec/06-build-run-acceptance-spec.md` 的 KR-14）。
