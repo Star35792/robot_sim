@@ -9,6 +9,9 @@ frames_*.pdf
 *.log
 /tmp/
 
+# 生成的预览产物（保留本地文件，不纳入版本控制）
+artifacts/
+
 # Python 缓存
 __pycache__/
 *.py[cod]
