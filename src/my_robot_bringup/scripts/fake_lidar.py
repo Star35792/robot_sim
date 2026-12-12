@@ -161,8 +161,16 @@ def main(args=None):
     except KeyboardInterrupt:
         pass
     finally:
-        node.destroy_node()
-        rclpy.shutdown()
+        # launch 关停时 rclpy 的 SIGINT 处理器会先关闭默认 context 并抛出
+        # KeyboardInterrupt，再次 shutdown 会抛 RCLError（继承 RuntimeError）；
+        # 清理期间若再收到一次 SIGINT（连按 Ctrl+C）同样会抛 KeyboardInterrupt。
+        # 这些都不影响退出，统一忽略，避免进程以 exit code 1 结束。
+        try:
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except (KeyboardInterrupt, RuntimeError):
+            pass
 
 
 if __name__ == '__main__':
