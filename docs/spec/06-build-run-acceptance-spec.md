@@ -40,7 +40,7 @@ source install/setup.bash
 
 ```bash
 # 终端 1
-ros2 launch my_robot_bringup sim.launch.py
+ros2 launch my_robot_bringup sim.launch.py gui:=false
 # 终端 2
 ros2 launch my_robot_bringup slam.launch.py
 # 终端 3（可选，自动覆盖场地）
@@ -54,7 +54,7 @@ ros2 run nav2_map_server map_saver_cli -f ~/robot_ws/src/my_robot_bringup/maps/a
 ### 3.2 模式 B：定位 + 导航
 
 ```bash
-ros2 launch my_robot_bringup sim.launch.py
+ros2 launch my_robot_bringup sim.launch.py gui:=false
 ros2 launch my_robot_bringup localization.launch.py map:=$HOME/robot_ws/src/my_robot_bringup/maps/agv_map.yaml
 ros2 launch my_robot_bringup nav2.launch.py
 ```
@@ -65,7 +65,7 @@ ros2 launch my_robot_bringup nav2.launch.py
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `gui` | `true` | 为 `false`/`0`/`no` 时 Gazebo 以 `-s` 无头模式运行 |
+| `gui` | `true` | 默认显示 Gazebo GUI；传 `false`/`0`/`no` 以 `-s` 无头运行。本机无可用 OpenGL，必须显式传 `gui:=false`（见 KR-14） |
 | `rviz` | `false` | 是否启动 RViz2 |
 | `teleop` | `false` | 是否启动键盘遥操作（通过 `xterm -e`） |
 | `use_sim_time` | `true` | 使用仿真时钟 |
@@ -73,7 +73,7 @@ ros2 launch my_robot_bringup nav2.launch.py
 | `spawn_z` | `0.05` | 机器人 spawn 世界坐标 Z |
 | `spawn_yaw` | `0.0` | 机器人 spawn 世界航向角（弧度）；同时传给 fake_lidar |
 
-**【约束】** Gazebo 可执行文件查找顺序：`shutil.which('gz')`，回退到 `/opt/ros/jazzy/opt/gz_tools_vendor/bin/gz`；启动参数强制 `--force-version 8`。
+**【约束】** Gazebo 可执行文件查找顺序：`shutil.which('gz')`，回退到 `/opt/ros/jazzy/opt/gz_tools_vendor/bin/gz`；启动参数强制 `--force-version 8`。launch 只设置 `GZ_SIM_SYSTEM_PLUGIN_PATH` / `GZ_SIM_RESOURCE_PATH`，**不再强制注入任何 Qt/GL 环境变量**：`QT_QUICK_BACKEND=software` 会让 MinimalScene 段错误（KR-14），`QT_XCB_GL_INTEGRATION=none` 与 `LIBGL_ALWAYS_SOFTWARE=1` 会屏蔽真实 GPU；需要软件渲染时请在启动终端自行 `export`（子进程继承父环境）。`gui` 默认值保持 `true`（有 GL 的机器可直接显示 GUI），本机因无可用 OpenGL 必须显式传 `gui:=false`；2026-12-10 仅移除变量注入，未改默认值。
 
 来源：`src/my_robot_bringup/launch/sim.launch.py`、`README.md`
 
@@ -134,7 +134,7 @@ ros2 action list
 | 编号 | 问题 | 规避 / 说明 |
 | --- | --- | --- |
 | KR-1 | 本机 OpenGL 上下文不可用，`gpu_lidar` 无法初始化 | 使用 `fake_lidar.py` 射线投射 `/scan` |
-| KR-2 | 虚拟机/远程桌面 GLX 不稳定 | launch 已注入 Qt 软件渲染环境变量；必要时 `gui:=false` |
+| KR-2 | 虚拟机/远程桌面 GLX 不稳定 | launch 不再强制注入 Qt/GL 变量，需要软件渲染时在终端自行 `export`；**软件渲染救不了 Gazebo GUI**（见 KR-14），本机运行需显式 `gui:=false` |
 | KR-3 | DDS 节点发现异常 | 设置独立 `ROS_DOMAIN_ID` 隔离其他 ROS 进程 |
 | KR-4 | SLAM 与 AMCL 同时运行会争抢 `map → odom` | 二者互斥，按模式矩阵选择 |
 | KR-5 | `use_composition` 小写 `false` 导致官方 launch 的 `PythonExpression` 报 `NameError` | 传 `'False'`（首字母大写） |
@@ -146,8 +146,10 @@ ros2 action list
 | KR-11 | WorkBuddy/IDE 自带 Python（如 3.13）在 PATH 中优先于系统 Python，导致 `fake_lidar.py` / `patrol.py` 的 `#!/usr/bin/env python3` 解析到错误解释器，报 `No module named 'yaml'` / `numpy`，`/scan` 无发布者 | 用 uv 建 Python 3.12 venv（`--system-site-packages` 无法继承 Ubuntu `/usr/lib/python3/dist-packages`，需 `uv pip install pyyaml numpy`），启动前把 `.venv/bin` 置于 PATH 最前；ROS 节点 `rclpy` 只存在于 `/opt/ros/jazzy/lib/python3.12/site-packages` |
 | KR-12 | Nav2 导航曾失败：planner 报 `Failed to create plan with tolerance 0.5` | 【已修复 2026-12-10】根因是 `fake_lidar.py` 把 `/odom` 位置直接当 world 坐标，射线从 world `(0,0)`（中央隔墙内）发出，costmap 将机器人所在格标为 99。已为 fake_lidar/patrol 增加 odom→world 变换、参数化 spawn 位姿并重建地图；修复后机器人格 cost=40，导航 20 s 到达、误差 0.074 m。另：早期测试脚本 domain/时钟不一致会造成 `Invalid frame ID "map"` 假象，验收时须保证 Python 节点与 launch 同 domain 且 `use_sim_time=true` |
 | KR-13 | AMCL 设置初始位姿时偶发 `Failed to transform initial pose in time (extrapolation into the future)` 警告（约 19ms） | 【无害】随后 `Setting pose` 成功且 `map→odom` TF 稳定，不影响定位 |
+| KR-14 | `gui:=true` 时 Gazebo GUI 必崩：栈底 `libMinimalScene.so` → `QOpenGLContext::doneCurrent()` 段错误，launch 随即因 `on_exit=Shutdown` 关闭整个系统 | **根因分两层**：① 段错误的直接触发者是 launch 注入的 `QT_QUICK_BACKEND=software` —— 该后端不创建 `QOpenGLContext`，而 `RenderWindowItem::updatePaintNode` 调用 `doneCurrent()` → 空指针；**已从 launch 移除全部 Qt/GL 变量注入**，有 GPU 驱动的机器不再被误伤。② 更底层是当前环境无 `/dev/dri`、`/dev/nvidia*`，X11 虽有 GLX/NV-GLX 扩展但无法创建有效 GL 上下文。2026-12-10 在 `DISPLAY=:1` 五组实测均失败：软件 Qt Quick 后端 → 段错误；仅 `LIBGL_ALWAYS_SOFTWARE=1`、不注入任何变量、软件 GLX+llvmpipe → 均 `Failed to create OpenGL context` / `handleContextCreationFailure` → abort；EGL surfaceless → xcb EGL 插件崩溃。与 KR-1（`gpu_lidar` 不可用）同源，纯软件渲染救不了 GUI。**规避**：本机显式 `gui:=false` 无头运行（launch 默认值仍为 `true`，有 GL 的机器可直接显示）；要在本机显示 GUI 需宿主透传 GPU/DRI 并装好驱动。RViz2 同样依赖 GL，本机可用地图 PNG 等离线 2D 产物查看 |
+| KR-15 | launch 关停时 `fake_lidar.py` / `patrol.py` 报 `RCLError: failed to shutdown: rcl_shutdown already called`，进程 exit code 1 | 【已修复 2026-12-10】rclpy 的 SIGINT 处理器会先关闭默认 context 并抛出 `KeyboardInterrupt`，`finally` 里再次 `rclpy.shutdown()` 即报错。两个脚本的清理块改为 `if rclpy.ok():` 后再 shutdown，并整体用 `except (KeyboardInterrupt, RuntimeError)` 兜底（`RCLError` 继承 `RuntimeError`；实测连按 Ctrl+C 的二次 SIGINT 还会打断 `destroy_node()` 让进程以 exit -2 结束，同样被兜住）。该报错只是关停噪音，不是 Gazebo 崩溃的原因 |
 
-来源：见各条目对应文档章节；KR-11/12/13 来自 2026-12-10 端到端实测
+来源：见各条目对应文档章节；KR-11/12/13 来自 2026-12-10 端到端实测；KR-14/15 来自 2026-12-10 GUI 崩溃日志复现与 rclpy 关停流程实测
 
 ## 7. 变更影响指南
 

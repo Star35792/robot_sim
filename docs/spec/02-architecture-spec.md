@@ -93,7 +93,7 @@ graph TD
 
 | 启动文件 | 内容 | 前置条件 | 关键参数 |
 | --- | --- | --- | --- |
-| `sim.launch.py` | Gazebo + `robot_state_publisher` + spawn + `fake_lidar` + 桥接 + 可选 RViz/遥操作 | 已 source 工作区 | `gui`(true)、`rviz`(false)、`teleop`(false)、`use_sim_time`(true) |
+| `sim.launch.py` | Gazebo + `robot_state_publisher` + spawn + `fake_lidar` + 桥接 + 可选 RViz/遥操作 | 已 source 工作区 | `gui`(true，本机需传 false)、`rviz`(false)、`teleop`(false)、`use_sim_time`(true) |
 | `slam.launch.py` | 引入 `slam_toolbox/online_async_launch.py` | 已启动 `sim.launch.py` | `slam_params_file`、`use_sim_time=true`、`autostart=true` |
 | `localization.launch.py` | `map_server` + AMCL | 已启动 `sim.launch.py`、`slam.launch.py` 已停止 | `map`（默认 `~/my_map.yaml`）、`rviz`、`use_sim_time`、`use_composition` |
 | `nav2.launch.py` | 引入 `nav2_bringup/navigation_launch.py` | 已启动建图或定位 | `params_file`、`use_sim_time=true`、`autostart=true`、`use_composition=False` |

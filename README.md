@@ -39,12 +39,16 @@ source install/setup.bash
 > 根据 `/odom` 与世界障碍物几何实时射线投射生成；Gazebo 负责物理与差速里程计。
 > `/odom` 原点在机器人 spawn 点，脚本通过 `spawn_x/spawn_y/spawn_yaw` 参数
 > 将里程计反馈变换到 Gazebo world 坐标后再使用。
+> 本机也无法创建 Gazebo GUI / RViz2 所需的 OpenGL 上下文，因此本机运行时
+> 必须显式传 `gui:=false`；可视化可用地图 PNG 等离线 2D 产物。
+> 详见 `docs/spec/06-build-run-acceptance-spec.md` 的 KR-14。
 
 ### 1. 启动仿真
 
 ```bash
-ros2 launch my_robot_bringup sim.launch.py
-# 无头模式：追加 gui:=false
+# 本机（无可用 OpenGL）：
+ros2 launch my_robot_bringup sim.launch.py gui:=false
+# 有显卡驱动、可创建 GL 上下文的机器：默认 gui:=true，可直接显示 Gazebo 界面
 # 可选：rviz:=true teleop:=true（默认均为 false）
 # 修改出生点：spawn_x:=-2.0 spawn_y:=-2.0 spawn_z:=0.05 spawn_yaw:=0.0
 ```
